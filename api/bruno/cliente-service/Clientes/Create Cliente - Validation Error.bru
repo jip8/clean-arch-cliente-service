@@ -1,0 +1,51 @@
+meta {
+  name: Create Cliente - Validation Error
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{apiUrl}}/clientes
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "nome": "Jo",
+    "email": "email-invalido",
+    "telefone": "123"
+  }
+}
+
+docs {
+  # Teste de Validação
+
+  Esta requisição testa a validação de dados.
+
+  ## Erros Esperados
+  - Nome muito curto (mínimo 3 caracteres)
+  - Email inválido
+  - Telefone muito curto (mínimo 10 caracteres)
+
+  ## Resposta Esperada
+  - Status: 400 Bad Request
+  - Body com array de erros
+}
+
+tests {
+  test("Status should be 400", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+
+  test("Response should have validation errors", function() {
+    const body = res.getBody();
+    expect(body.status).to.equal("error");
+    expect(body.message).to.equal("Validation error");
+    expect(body.errors).to.be.an("array");
+  });
+}

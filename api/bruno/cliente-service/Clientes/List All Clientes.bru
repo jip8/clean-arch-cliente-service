@@ -1,0 +1,43 @@
+meta {
+  name: List All Clientes
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{apiUrl}}/clientes
+  body: none
+  auth: none
+}
+
+docs {
+  # Listar Todos os Clientes
+
+  Retorna uma lista com todos os clientes cadastrados no sistema.
+
+  ## Resposta
+  - Array de clientes
+  - Total de registros
+
+  ## Performance
+  - Busca direta do MongoDB
+  - Sem paginação (considerar adicionar em produção)
+}
+
+tests {
+  test("Status should be 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Response should have data array", function() {
+    const body = res.getBody();
+    expect(body.status).to.equal("success");
+    expect(body.data).to.be.an("array");
+    expect(body).to.have.property("total");
+  });
+
+  test("Total should match data length", function() {
+    const body = res.getBody();
+    expect(body.total).to.equal(body.data.length);
+  });
+}

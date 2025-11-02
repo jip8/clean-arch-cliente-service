@@ -1,0 +1,77 @@
+meta {
+  name: Update Cliente
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{apiUrl}}/clientes/{{lastClienteId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "nome": "João Santos Silva",
+    "telefone": "11888888888"
+  }
+}
+
+docs {
+  # Atualizar Cliente
+
+  Atualiza os dados de um cliente existente.
+
+  ## Campos Opcionais
+  - Todos os campos são opcionais
+  - Envie apenas os campos que deseja atualizar
+  - Pelo menos um campo deve ser informado
+
+  ## Validações
+  - Email deve ser único (se for alterado)
+  - Mesmas regras de validação da criação
+
+  ## Eventos
+  - Publica evento `cliente.updated` no Kafka
+  - Invalida cache Redis do cliente
+
+  ## Exemplos
+
+  Atualizar apenas o nome:
+  ```json
+  {
+    "nome": "Novo Nome"
+  }
+  ```
+
+  Atualizar email e telefone:
+  ```json
+  {
+    "email": "novo@email.com",
+    "telefone": "11777777777"
+  }
+  ```
+}
+
+tests {
+  test("Status should be 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Response should have updated data", function() {
+    const body = res.getBody();
+    expect(body.status).to.equal("success");
+    expect(body.data).to.have.property("updatedAt");
+  });
+
+  test("updatedAt should be after createdAt", function() {
+    const body = res.getBody();
+    const created = new Date(body.data.createdAt);
+    const updated = new Date(body.data.updatedAt);
+    expect(updated.getTime()).to.be.at.least(created.getTime());
+  });
+}

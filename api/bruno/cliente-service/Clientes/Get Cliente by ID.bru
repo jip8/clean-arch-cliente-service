@@ -1,0 +1,50 @@
+meta {
+  name: Get Cliente by ID
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{apiUrl}}/clientes/{{lastClienteId}}
+  body: none
+  auth: none
+}
+
+params:query {
+  ~cache: bust
+}
+
+docs {
+  # Buscar Cliente por ID
+
+  Retorna os detalhes de um cliente específico.
+
+  ## Cache
+  - **Primeira consulta**: busca do MongoDB, armazena no Redis
+  - **Consultas subsequentes**: retorna do Redis (muito mais rápido)
+  - **TTL**: 3600 segundos (1 hora)
+
+  ## Teste de Cache
+  1. Execute esta requisição pela primeira vez (cache miss)
+  2. Execute novamente (cache hit - mais rápido)
+  3. Verifique os logs do servidor para ver "Cache hit" ou "Cache miss"
+
+  ## Variável
+  Esta requisição usa a variável `lastClienteId` que é setada automaticamente
+  quando você cria um cliente.
+}
+
+tests {
+  test("Status should be 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Response should have cliente data", function() {
+    const body = res.getBody();
+    expect(body.status).to.equal("success");
+    expect(body.data).to.have.property("id");
+    expect(body.data).to.have.property("nome");
+    expect(body.data).to.have.property("email");
+    expect(body.data).to.have.property("telefone");
+  });
+}

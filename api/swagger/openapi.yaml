@@ -1,0 +1,401 @@
+openapi: 3.0.3
+info:
+  title: Cliente Service API
+  description: |
+    API para gerenciamento de clientes.
+  version: 1.0.0
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:3000
+    description: Servidor local de desenvolvimento
+  - url: http://localhost:3000/api
+    description: Base path da API
+
+tags:
+  - name: Health
+    description: Endpoints de saúde da aplicação
+  - name: Clientes
+    description: Operações CRUD de clientes
+
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health Check
+      description: Verifica se o serviço está funcionando
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Serviço saudável
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  message:
+                    type: string
+                    example: Service is healthy
+                  timestamp:
+                    type: string
+                    format: date-time
+                    example: '2024-01-01T12:00:00.000Z'
+
+  /api/clientes:
+    get:
+      tags:
+        - Clientes
+      summary: Listar todos os clientes
+      description: Retorna uma lista com todos os clientes cadastrados
+      operationId: listClientes
+      responses:
+        '200':
+          description: Lista de clientes retornada com sucesso
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Cliente'
+                  total:
+                    type: integer
+                    example: 10
+        '500':
+          description: Erro interno do servidor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    post:
+      tags:
+        - Clientes
+      summary: Criar novo cliente
+      description: |
+        Cria um novo cliente no sistema.
+
+        **Validações:**
+        - Nome: mínimo 3, máximo 100 caracteres
+        - Email: formato válido e único
+        - Telefone: mínimo 10, máximo 15 caracteres
+
+        **Eventos:**
+        - Publica evento `cliente.created` no Kafka
+        - Armazena no cache Redis
+      operationId: createCliente
+      requestBody:
+        description: Dados do cliente a ser criado
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateClienteRequest'
+            examples:
+              exemplo1:
+                summary: Cliente básico
+                value:
+                  nome: João Silva
+                  email: joao.silva@example.com
+                  telefone: '11999999999'
+              exemplo2:
+                summary: Cliente com telefone formatado
+                value:
+                  nome: Maria Santos
+                  email: maria.santos@example.com
+                  telefone: '+55 11 98888-8888'
+      responses:
+        '201':
+          description: Cliente criado com sucesso
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  data:
+                    $ref: '#/components/schemas/Cliente'
+        '400':
+          description: Dados inválidos ou email já cadastrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              examples:
+                emailDuplicado:
+                  summary: Email já cadastrado
+                  value:
+                    status: error
+                    message: Email já cadastrado
+                validacaoFalha:
+                  summary: Validação falhou
+                  value:
+                    status: error
+                    message: Validation error
+                    errors:
+                      - field: email
+                        message: Email inválido
+
+  /api/clientes/{id}:
+    get:
+      tags:
+        - Clientes
+      summary: Buscar cliente por ID
+      description: |
+        Retorna os detalhes de um cliente específico.
+
+        **Cache:**
+        - Primeira consulta busca do MongoDB
+        - Consultas subsequentes retornam do Redis
+        - Cache invalidado em atualizações
+      operationId: getClienteById
+      parameters:
+        - name: id
+          in: path
+          description: ID único do cliente (UUID)
+          required: true
+          schema:
+            type: string
+            format: uuid
+          example: '550e8400-e29b-41d4-a716-446655440000'
+      responses:
+        '200':
+          description: Cliente encontrado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  data:
+                    $ref: '#/components/schemas/Cliente'
+        '404':
+          description: Cliente não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                status: error
+                message: Cliente não encontrado
+        '500':
+          description: Erro interno do servidor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      tags:
+        - Clientes
+      summary: Atualizar cliente
+      description: |
+        Atualiza os dados de um cliente existente.
+
+        **Validações:**
+        - Pelo menos um campo deve ser informado
+        - Email deve ser único (se alterado)
+
+        **Eventos:**
+        - Publica evento `cliente.updated` no Kafka
+        - Invalida cache Redis
+      operationId: updateCliente
+      parameters:
+        - name: id
+          in: path
+          description: ID único do cliente (UUID)
+          required: true
+          schema:
+            type: string
+            format: uuid
+          example: '550e8400-e29b-41d4-a716-446655440000'
+      requestBody:
+        description: Dados do cliente a serem atualizados (campos opcionais)
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateClienteRequest'
+            examples:
+              atualizarNome:
+                summary: Atualizar apenas o nome
+                value:
+                  nome: João Santos Silva
+              atualizarCompleto:
+                summary: Atualizar todos os campos
+                value:
+                  nome: João Santos Silva
+                  email: joao.santos@example.com
+                  telefone: '11888888888'
+      responses:
+        '200':
+          description: Cliente atualizado com sucesso
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  data:
+                    $ref: '#/components/schemas/Cliente'
+        '400':
+          description: Dados inválidos ou email já cadastrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '404':
+          description: Cliente não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                status: error
+                message: Cliente não encontrado
+
+components:
+  schemas:
+    Cliente:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identificador único do cliente
+          example: '550e8400-e29b-41d4-a716-446655440000'
+        nome:
+          type: string
+          minLength: 3
+          maxLength: 100
+          description: Nome completo do cliente
+          example: João Silva
+        email:
+          type: string
+          format: email
+          description: Email único do cliente
+          example: joao.silva@example.com
+        telefone:
+          type: string
+          minLength: 10
+          maxLength: 15
+          description: Telefone de contato
+          example: '11999999999'
+        createdAt:
+          type: string
+          format: date-time
+          description: Data e hora de criação
+          example: '2024-01-01T12:00:00.000Z'
+        updatedAt:
+          type: string
+          format: date-time
+          description: Data e hora da última atualização
+          example: '2024-01-01T12:05:00.000Z'
+      required:
+        - id
+        - nome
+        - email
+        - telefone
+        - createdAt
+        - updatedAt
+
+    CreateClienteRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+          minLength: 3
+          maxLength: 100
+          description: Nome completo do cliente
+          example: João Silva
+        email:
+          type: string
+          format: email
+          description: Email único do cliente
+          example: joao.silva@example.com
+        telefone:
+          type: string
+          minLength: 10
+          maxLength: 15
+          description: Telefone de contato
+          example: '11999999999'
+      required:
+        - nome
+        - email
+        - telefone
+
+    UpdateClienteRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+          minLength: 3
+          maxLength: 100
+          description: Nome completo do cliente
+          example: João Santos Silva
+        email:
+          type: string
+          format: email
+          description: Email único do cliente
+          example: joao.santos@example.com
+        telefone:
+          type: string
+          minLength: 10
+          maxLength: 15
+          description: Telefone de contato
+          example: '11888888888'
+      minProperties: 1
+
+    Error:
+      type: object
+      properties:
+        status:
+          type: string
+          example: error
+        message:
+          type: string
+          example: Erro ao processar requisição
+      required:
+        - status
+        - message
+
+    ValidationError:
+      type: object
+      properties:
+        status:
+          type: string
+          example: error
+        message:
+          type: string
+          example: Validation error
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+                example: email
+              message:
+                type: string
+                example: Email inválido
+      required:
+        - status
+        - message

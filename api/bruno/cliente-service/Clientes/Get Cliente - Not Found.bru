@@ -1,0 +1,36 @@
+meta {
+  name: Get Cliente - Not Found
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{apiUrl}}/clientes/00000000-0000-0000-0000-000000000000
+  body: none
+  auth: none
+}
+
+docs {
+  # Teste de Cliente Não Encontrado
+
+  Esta requisição testa o comportamento quando um cliente não existe.
+
+  ## ID Usado
+  - UUID inválido/inexistente
+
+  ## Resposta Esperada
+  - Status: 404 Not Found
+  - Mensagem de erro
+}
+
+tests {
+  test("Status should be 404", function() {
+    expect(res.getStatus()).to.equal(404);
+  });
+
+  test("Response should have error message", function() {
+    const body = res.getBody();
+    expect(body.status).to.equal("error");
+    expect(body.message).to.equal("Cliente não encontrado");
+  });
+}

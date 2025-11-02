@@ -1,0 +1,75 @@
+meta {
+  name: Create Cliente
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{apiUrl}}/clientes
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "nome": "João Silva",
+    "email": "joao.silva@example.com",
+    "telefone": "11999999999"
+  }
+}
+
+docs {
+  # Criar Novo Cliente
+
+  Cria um novo cliente no sistema.
+
+  ## Validações
+  - Nome: mínimo 3, máximo 100 caracteres
+  - Email: formato válido e único
+  - Telefone: mínimo 10, máximo 15 caracteres
+
+  ## Eventos
+  - Publica evento `cliente.created` no Kafka
+  - Armazena no cache Redis
+
+  ## Exemplos de Corpo
+
+  ```json
+  {
+    "nome": "Maria Santos",
+    "email": "maria@example.com",
+    "telefone": "+55 11 98888-8888"
+  }
+  ```
+}
+
+tests {
+  test("Status should be 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("Response should have cliente data", function() {
+    const body = res.getBody();
+    expect(body.status).to.equal("success");
+    expect(body.data).to.have.property("id");
+    expect(body.data).to.have.property("nome");
+    expect(body.data).to.have.property("email");
+  });
+
+  test("Should save cliente ID for later use", function() {
+    const clienteId = res.getBody().data.id;
+    bru.setVar("clienteId", clienteId);
+  });
+}
+
+script:post-response {
+  // Save cliente ID to environment variable
+  if (res.status === 201) {
+    const clienteId = res.body.data.id;
+    bru.setEnvVar("lastClienteId", clienteId);
+  }
+}
